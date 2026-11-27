@@ -275,42 +275,9 @@
             let masterCompanies = JSON.parse(localStorage.getItem('master_companies')) || ['Supermarkt', 'Tankstelle', 'Arbeitgeber'];
             let masterArticles = JSON.parse(localStorage.getItem('master_articles')) || ['Lebensmittel', 'Benzin', 'Gehalt'];
 
-            // Sortierung: 1. Häufigkeit & zuletzt verwendet zuerst, 2. Alphabetisch (A-Z)
-            function sortItemsByRecentAndFrequencyThenAlphabet(itemsList, allEntries, type) {
-                const counts = {};
-                const lastIndex = {};
-                itemsList.forEach(item => {
-                    counts[item] = 0;
-                    lastIndex[item] = -1;
-                });
-
-                allEntries.forEach((entry, idx) => {
-                    const val = entry[type];
-                    if (val) {
-                        counts[val] = (counts[val] || 0) + 1;
-                        lastIndex[val] = idx;
-                    }
-                });
-
-                return [...itemsList].sort((a, b) => {
-                    const countA = counts[a] || 0;
-                    const countB = counts[b] || 0;
-                    const usedA = countA > 0 ? 1 : 0;
-                    const usedB = countB > 0 ? 1 : 0;
-
-                    // Zuerst bereits genutzte Einträge vor ungenutzten
-                    if (usedB !== usedA) return usedB - usedA;
-
-                    // Bei genutzten Einträgen: Kombination aus Häufigkeit und Aktualität
-                    if (usedA === 1) {
-                        const scoreA = countA * 100000 + (lastIndex[a] + 1);
-                        const scoreB = countB * 100000 + (lastIndex[b] + 1);
-                        if (scoreB !== scoreA) return scoreB - scoreA;
-                    }
-
-                    // Danach alphabetisch A-Z
-                    return a.localeCompare(b, 'de', { sensitivity: 'base' });
-                });
+            // Sortierung ausschließlich alphabetisch (A-Z)
+            function sortAlphabetically(itemsList) {
+                return [...itemsList].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
             }
 
             const darkModeToggle = document.getElementById('darkModeToggle');
@@ -386,7 +353,7 @@
                     : items;
 
                 if (filtered.length === 0) {
-                    menu.innerHTML = `<div class="px-3 py-2 text-gray-400 italic">„${filterText.trim()}“ wird beim Speichern neu übernommen</div>`;
+                    menu.innerHTML = `<div class="px-3 py-2 text-gray-400 italic">Kein passender Stammdaten-Eintrag</div>`;
                     return;
                 }
 
@@ -442,21 +409,9 @@
             });
 
             function updateLists() {
-                sortedListsCache.category = sortItemsByRecentAndFrequencyThenAlphabet(
-                    [...new Set([...masterCategories, ...entries.map(e => e.category).filter(Boolean)])],
-                    entries,
-                    'category'
-                );
-                sortedListsCache.company = sortItemsByRecentAndFrequencyThenAlphabet(
-                    [...new Set([...masterCompanies, ...entries.map(e => e.company).filter(Boolean)])],
-                    entries,
-                    'company'
-                );
-                sortedListsCache.article = sortItemsByRecentAndFrequencyThenAlphabet(
-                    [...new Set([...masterArticles, ...entries.map(e => e.article).filter(Boolean)])],
-                    entries,
-                    'article'
-                );
+                sortedListsCache.category = sortAlphabetically([...new Set(masterCategories)]);
+                sortedListsCache.company = sortAlphabetically([...new Set(masterCompanies)]);
+                sortedListsCache.article = sortAlphabetically([...new Set(masterArticles)]);
 
                 document.querySelectorAll('.combo-box').forEach(box => {
                     renderComboMenu(box, box.querySelector('.combo-input').value);
@@ -695,19 +650,6 @@
                     if(!article) {
                         alert('Bitte einen Artikel auswählen oder eingeben!');
                         return;
-                    }
-
-                    if (!masterCategories.includes(category)) {
-                        masterCategories.push(category);
-                        localStorage.setItem('master_categories', JSON.stringify(masterCategories));
-                    }
-                    if (!masterCompanies.includes(company)) {
-                        masterCompanies.push(company);
-                        localStorage.setItem('master_companies', JSON.stringify(masterCompanies));
-                    }
-                    if (!masterArticles.includes(article)) {
-                        masterArticles.push(article);
-                        localStorage.setItem('master_articles', JSON.stringify(masterArticles));
                     }
 
                     entries.push({ category, date, company, article, income, expense });
