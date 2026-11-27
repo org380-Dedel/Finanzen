@@ -73,11 +73,14 @@
             <form id="financeForm" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-md space-y-4">
                 
                 <!-- Kategorie -->
-                <div>
+                <div class="relative combo-box" data-type="category">
                     <label class="block text-sm font-semibold mb-1">Kategorie</label>
-                    <input type="text" id="categorySelect" list="categoryList" autocomplete="off" required placeholder="Auswählen oder eigene Kategorie eingeben..."
-                           class="w-full p-2.5 text-sm border dark:border-gray-700 bg-white dark:bg-gray-900 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    <datalist id="categoryList"></datalist>
+                    <div class="flex">
+                        <input type="text" id="categorySelect" autocomplete="off" required placeholder="Wählen oder eingeben..."
+                               class="combo-input w-full p-2.5 text-sm border dark:border-gray-700 bg-white dark:bg-gray-900 rounded-l-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        <button type="button" class="combo-toggle px-3 border border-l-0 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 rounded-r-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">▾</button>
+                    </div>
+                    <div class="combo-menu hidden absolute left-0 right-0 mt-1 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl max-h-56 overflow-y-auto z-30 text-xs"></div>
                 </div>
 
                 <!-- Monat & Jahr -->
@@ -93,19 +96,25 @@
                 </div>
 
                 <!-- Firma -->
-                <div>
+                <div class="relative combo-box" data-type="company">
                     <label class="block text-sm font-semibold mb-1">Firma / Geschäft</label>
-                    <input type="text" id="companySelect" list="companyList" autocomplete="off" required placeholder="Auswählen oder eigene Firma eingeben..."
-                           class="w-full p-2.5 text-sm border dark:border-gray-700 bg-white dark:bg-gray-900 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    <datalist id="companyList"></datalist>
+                    <div class="flex">
+                        <input type="text" id="companySelect" autocomplete="off" required placeholder="Wählen oder eingeben..."
+                               class="combo-input w-full p-2.5 text-sm border dark:border-gray-700 bg-white dark:bg-gray-900 rounded-l-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        <button type="button" class="combo-toggle px-3 border border-l-0 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 rounded-r-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">▾</button>
+                    </div>
+                    <div class="combo-menu hidden absolute left-0 right-0 mt-1 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl max-h-56 overflow-y-auto z-30 text-xs"></div>
                 </div>
 
                 <!-- Artikel / Teil -->
-                <div>
+                <div class="relative combo-box" data-type="article">
                     <label class="block text-sm font-semibold mb-1">Artikel / Bezeichnung</label>
-                    <input type="text" id="articleSelect" list="articleList" autocomplete="off" required placeholder="Auswählen oder eigenen Artikel eingeben..."
-                           class="w-full p-2.5 text-sm border dark:border-gray-700 bg-white dark:bg-gray-900 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    <datalist id="articleList"></datalist>
+                    <div class="flex">
+                        <input type="text" id="articleSelect" autocomplete="off" required placeholder="Wählen oder eingeben..."
+                               class="combo-input w-full p-2.5 text-sm border dark:border-gray-700 bg-white dark:bg-gray-900 rounded-l-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        <button type="button" class="combo-toggle px-3 border border-l-0 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 rounded-r-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">▾</button>
+                    </div>
+                    <div class="combo-menu hidden absolute left-0 right-0 mt-1 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl max-h-56 overflow-y-auto z-30 text-xs"></div>
                 </div>
 
                 <!-- Beträge -->
@@ -266,24 +275,40 @@
             let masterCompanies = JSON.parse(localStorage.getItem('master_companies')) || ['Supermarkt', 'Tankstelle', 'Arbeitgeber'];
             let masterArticles = JSON.parse(localStorage.getItem('master_articles')) || ['Lebensmittel', 'Benzin', 'Gehalt'];
 
-            // Sortier-Hilfsfunktion: 1. Häufigkeit (absteigend), 2. Alphabetisch (A-Z)
-            function sortItemsByFrequencyAndAlphabet(itemsList, allEntries, type) {
+            // Sortierung: 1. Häufigkeit & zuletzt verwendet zuerst, 2. Alphabetisch (A-Z)
+            function sortItemsByRecentAndFrequencyThenAlphabet(itemsList, allEntries, type) {
                 const counts = {};
-                itemsList.forEach(item => counts[item] = 0);
-                
-                allEntries.forEach(entry => {
+                const lastIndex = {};
+                itemsList.forEach(item => {
+                    counts[item] = 0;
+                    lastIndex[item] = -1;
+                });
+
+                allEntries.forEach((entry, idx) => {
                     const val = entry[type];
                     if (val) {
                         counts[val] = (counts[val] || 0) + 1;
+                        lastIndex[val] = idx;
                     }
                 });
 
                 return [...itemsList].sort((a, b) => {
                     const countA = counts[a] || 0;
                     const countB = counts[b] || 0;
-                    if (countB !== countA) {
-                        return countB - countA;
+                    const usedA = countA > 0 ? 1 : 0;
+                    const usedB = countB > 0 ? 1 : 0;
+
+                    // Zuerst bereits genutzte Einträge vor ungenutzten
+                    if (usedB !== usedA) return usedB - usedA;
+
+                    // Bei genutzten Einträgen: Kombination aus Häufigkeit und Aktualität
+                    if (usedA === 1) {
+                        const scoreA = countA * 100000 + (lastIndex[a] + 1);
+                        const scoreB = countB * 100000 + (lastIndex[b] + 1);
+                        if (scoreB !== scoreA) return scoreB - scoreA;
                     }
+
+                    // Danach alphabetisch A-Z
                     return a.localeCompare(b, 'de', { sensitivity: 'base' });
                 });
             }
@@ -343,26 +368,99 @@
             const todayBtn = document.getElementById('todayBtn');
             if (todayBtn) todayBtn.addEventListener('click', setCurrentMonth);
 
+            let sortedListsCache = {
+                category: [],
+                company: [],
+                article: []
+            };
+
+            function renderComboMenu(box, filterText = '') {
+                const type = box.dataset.type;
+                const menu = box.querySelector('.combo-menu');
+                const input = box.querySelector('.combo-input');
+                const items = sortedListsCache[type] || [];
+                const query = filterText.trim().toLowerCase();
+
+                const filtered = query
+                    ? items.filter(item => item.toLowerCase().includes(query))
+                    : items;
+
+                if (filtered.length === 0) {
+                    menu.innerHTML = `<div class="px-3 py-2 text-gray-400 italic">„${filterText.trim()}“ wird beim Speichern neu übernommen</div>`;
+                    return;
+                }
+
+                menu.innerHTML = filtered.map(item => `
+                    <button type="button" data-value="${item.replace(/"/g, '&quot;')}" 
+                            class="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-blue-900/40 border-b last:border-b-0 border-gray-100 dark:border-gray-700/60 block truncate">
+                        ${item}
+                    </button>
+                `).join('');
+
+                menu.querySelectorAll('button[data-value]').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        input.value = this.dataset.value;
+                        menu.classList.add('hidden');
+                    });
+                });
+            }
+
+            function closeAllComboMenus(exceptBox = null) {
+                document.querySelectorAll('.combo-box').forEach(box => {
+                    if (box !== exceptBox) {
+                        box.querySelector('.combo-menu')?.classList.add('hidden');
+                    }
+                });
+            }
+
+            document.querySelectorAll('.combo-box').forEach(box => {
+                const input = box.querySelector('.combo-input');
+                const toggle = box.querySelector('.combo-toggle');
+                const menu = box.querySelector('.combo-menu');
+
+                toggle.addEventListener('click', function() {
+                    const willOpen = menu.classList.contains('hidden');
+                    closeAllComboMenus(box);
+                    if (willOpen) {
+                        renderComboMenu(box, '');
+                        menu.classList.remove('hidden');
+                    } else {
+                        menu.classList.add('hidden');
+                    }
+                });
+
+                input.addEventListener('input', function() {
+                    renderComboMenu(box, this.value);
+                    menu.classList.remove('hidden');
+                });
+            });
+
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.combo-box')) {
+                    closeAllComboMenus();
+                }
+            });
+
             function updateLists() {
-                const sortedCategories = sortItemsByFrequencyAndAlphabet([...new Set([...masterCategories, ...entries.map(e => e.category).filter(Boolean)])], entries, 'category');
-                const sortedCompanies = sortItemsByFrequencyAndAlphabet([...new Set([...masterCompanies, ...entries.map(e => e.company).filter(Boolean)])], entries, 'company');
-                const sortedArticles = sortItemsByFrequencyAndAlphabet([...new Set([...masterArticles, ...entries.map(e => e.article).filter(Boolean)])], entries, 'article');
+                sortedListsCache.category = sortItemsByRecentAndFrequencyThenAlphabet(
+                    [...new Set([...masterCategories, ...entries.map(e => e.category).filter(Boolean)])],
+                    entries,
+                    'category'
+                );
+                sortedListsCache.company = sortItemsByRecentAndFrequencyThenAlphabet(
+                    [...new Set([...masterCompanies, ...entries.map(e => e.company).filter(Boolean)])],
+                    entries,
+                    'company'
+                );
+                sortedListsCache.article = sortItemsByRecentAndFrequencyThenAlphabet(
+                    [...new Set([...masterArticles, ...entries.map(e => e.article).filter(Boolean)])],
+                    entries,
+                    'article'
+                );
 
-                const catDatalist = document.getElementById('categoryList');
-                const compDatalist = document.getElementById('companyList');
-                const artDatalist = document.getElementById('articleList');
-
-                if (catDatalist) {
-                    catDatalist.innerHTML = sortedCategories.map(c => `<option value="${c}"></option>`).join('');
-                }
-
-                if (compDatalist) {
-                    compDatalist.innerHTML = sortedCompanies.map(c => `<option value="${c}"></option>`).join('');
-                }
-
-                if (artDatalist) {
-                    artDatalist.innerHTML = sortedArticles.map(a => `<option value="${a}"></option>`).join('');
-                }
+                document.querySelectorAll('.combo-box').forEach(box => {
+                    renderComboMenu(box, box.querySelector('.combo-input').value);
+                });
             }
 
             window.deleteMasterCategory = function(index) {
